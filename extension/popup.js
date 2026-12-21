@@ -5,15 +5,15 @@ const DEF = {
   lookup: 'hover', resumeAfter: true, size: 100, pos: 12, color: '#ffffff', bg: 'rgba(10,7,16,.72)',
   autoSave: true, sendToGday: true, pageTranslate: true, hideNative: true, rate: 1, autoTranslate: true,
   position: 'bottom', font: 'system', textStyle: 'box', color2: '#e6ddff', bgColor: '#0a0710', bgAlpha: 72,
-  loopCount: 1, slowRate: 0.7, defaultRate: 1, dictSite: 'wordreference', showYouglish: true, deckName: 'Palabras de videos',
+  loopCount: 1, blockMode: false, blockMin: 5, slowRate: 0.7, defaultRate: 1, dictSite: 'wordreference', showYouglish: true, deckName: 'Palabras de videos',
   wordColors: true, colorLearning: '#a78bfa', showKnown: false, colorKnown: '#5eead4', hoverDelay: 180, pauseOnLookup: true, fullPop: false,
   ttsRate: 0.9, ttsVoice: '',
   keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', record: 'v', saveLine: 'g', panel: 't', shadow: 'r',
-    onlyPause: 'h', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
+    onlyPause: 'h', blocks: 'b', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
 };
 const merge = saved => ({ ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } });
 const KEY_NAMES = { prev: 'Frase anterior', repeat: 'Repetir la frase', next: 'Frase siguiente', slow: 'Repetir más lento', say: 'Leer la frase con voz',
-  record: 'Decir la frase (puntaje)', saveLine: 'Guardar la frase', shadow: 'Shadowing', onlyPause: 'Subtítulos solo al pausar', panel: 'Transcripción',
+  record: 'Decir la frase (puntaje)', saveLine: 'Guardar la frase', shadow: 'Shadowing', onlyPause: 'Subtítulos solo al pausar', blocks: 'Bloques español → inglés', panel: 'Transcripción',
   toggleTr: 'Mostrar u ocultar traducción', togglePrim: 'Mostrar u ocultar inglés', speedDown: 'Más lento', speedUp: 'Más rápido',
   offDown: 'Subtítulos antes', offUp: 'Subtítulos después' };
 const $ = s => document.querySelector(s);

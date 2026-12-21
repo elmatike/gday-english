@@ -20,11 +20,11 @@
     lookup: 'hover', resumeAfter: true, size: 100, pos: 12, color: '#ffffff', bg: 'rgba(10,7,16,.72)',
     autoSave: true, sendToGday: true, pageTranslate: true, hideNative: true, rate: 1, autoTranslate: true,
     position: 'bottom', font: 'system', textStyle: 'box', color2: '#e6ddff', bgColor: '#0a0710', bgAlpha: 72,
-    loopCount: 1, slowRate: 0.7, defaultRate: 1, dictSite: 'wordreference', showYouglish: true, deckName: 'Palabras de videos',
+    loopCount: 1, blockMode: false, blockMin: 5, slowRate: 0.7, defaultRate: 1, dictSite: 'wordreference', showYouglish: true, deckName: 'Palabras de videos',
     wordColors: true, colorLearning: '#a78bfa', showKnown: false, colorKnown: '#5eead4', hoverDelay: 180, pauseOnLookup: true, fullPop: false,
     ttsRate: 0.9, ttsVoice: '',
     keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', record: 'v', saveLine: 'g', panel: 't', shadow: 'r',
-      onlyPause: 'h', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
+      onlyPause: 'h', blocks: 'b', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
   };
   const merge = saved => ({ ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } });
   let CFG = { ...DEF };
@@ -290,8 +290,10 @@
 .pop.mini button{padding:4px 9px}.pop.mini .more{border:0;font-size:16px;line-height:1;padding:2px 6px}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#7c3aed;color:#fff;padding:9px 14px;border-radius:14px;max-width:min(80vw,560px);text-align:center;font:500 13px -apple-system,sans-serif;z-index:2147483647;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
+.blk{position:absolute;top:10px;left:10px;pointer-events:none;background:rgba(10,7,16,.8);color:#e6ddff;border:1px solid #7c3aed;border-radius:99px;padding:4px 11px;font:600 12px -apple-system,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 <div class="box" id="box">
+  <div class="blk hidden" id="blk"></div>
   <div class="subs" id="subs"><div class="line l1" id="l1"></div><div class="line l2" id="l2"></div><div class="line score hidden" id="score"></div></div>
   <div class="bar" id="bar">
     <button data-k="prev" title="Frase anterior">◀</button><button data-k="repeat" title="Repetir la frase">↺</button><button data-k="next" title="Frase siguiente">▶</button>
@@ -307,6 +309,7 @@
       <button data-k="saveLine">Guardar la frase como tarjeta</button>
       <button data-k="mode-pause">Shadowing (pausa en cada frase)</button>
       <button data-k="mode-hide">Subtítulos solo al pausar</button>
+      <button data-k="mode-block" id="blockBtn">Bloques: español → inglés</button>
       <button data-k="autotr" id="autotrBtn">Traducir con Chrome</button>
       <button data-k="panel">Transcripción</button>
       <label>Cargar subtítulos (.srt)<input type="file" id="file" accept=".srt,.vtt,.ass,.ssa,.ttml,.xml,.dfxp" hidden></label>
@@ -363,16 +366,21 @@
     const cue = P()[curIdx], t = video ? video.currentTime + offset : 0;
     const active = cue && t <= cue.end + 0.4;
     l1.innerHTML = active ? cue.text.split(/\s+/).map((w, i) => `<span class="w${statusClass(w)}" data-i="${i}">${esc(w)}</span>`).join(' ') : '';
+    // modo bloques: en la pasada en español solo se ve la traducción; en la de inglés, solo el inglés
+    const phase = blockOn() ? blk?.phase : null;
+    const showP = phase ? phase === 'en' : CFG.showPrimary, showS = phase ? phase === 'es' : CFG.showSecondary;
     let sec = active ? secondaryFor(cue) : '';
-    if (active && !sec && !secondaryKey && CFG.showSecondary && autoTr) sec = lineTr.get(cue.text) ?? (serverTr ? '' : (translateLine(cue.text), ''));
+    if (active && !sec && !secondaryKey && showS && autoTr) sec = lineTr.get(cue.text) ?? (serverTr ? '' : (translateLine(cue.text), ''));
     l2.textContent = sec;
-    l1.classList.toggle('hidden', !active || !CFG.showPrimary);
-    l2.classList.toggle('hidden', !sec || !CFG.showSecondary);
-    l2.classList.toggle('blur', CFG.blurSecondary);
+    l1.classList.toggle('hidden', !active || !showP);
+    l2.classList.toggle('hidden', !sec || !showS);
+    l2.classList.toggle('blur', CFG.blurSecondary && !phase);
     if (!$('panel').classList.contains('hidden')) markPanel();
     if (scoreFor !== curIdx) $('score').classList.add('hidden');
   }
   let scoreFor = -1;
+  let blk = null;  // modo bloques (ver blockTick)
+  const blockOn = () => CFG.blockMode && enabledHere() && !!primaryKey;
   let autoTr = false;
 
   // Sin subtítulos en español: el servidor de G'day (Groq) traduce toda la pista de a tandas,
@@ -431,6 +439,8 @@
     $('badge').textContent = `${p ? p.lang.toUpperCase() : '–'}${s ? ' + ' + s.lang.toUpperCase() : autoTr ? ' + traducción' : ''}`;
     root.querySelector('[data-k="mode-pause"]').classList.toggle('on', CFG.autoPause);
     root.querySelector('[data-k="mode-hide"]').classList.toggle('on', CFG.onlyOnPause);
+    $('blockBtn').classList.toggle('on', CFG.blockMode);
+    $('blockBtn').textContent = `Bloques de ${CFG.blockMin} min: español → inglés`;
     $('autotrBtn').classList.toggle('hidden', !!secondaryKey);
     $('autotrBtn').classList.toggle('on', autoTr);
   }
@@ -483,6 +493,41 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushWatch(); });
   addEventListener('pagehide', flushWatch);
+  /* ---------- modo bloques: N minutos en español, los mismos en inglés, y sigue ---------- */
+  // blk = { start, phase: 'es' | 'en', v: video }. Empieza donde estás cuando lo activás.
+  const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  function blockStart(at, phase = 'es') { blk = { start: Math.max(0, at), phase, v: video }; renderLine(); }
+  function blockTick(t) {
+    const pill = $('blk');
+    if (!blockOn() || !video) { if (blk) { blk = null; renderLine(); } pill.classList.add('hidden'); return false; }
+    const len = (CFG.blockMin > 0 ? CFG.blockMin : 5) * 60;
+    if (!blk || blk.v !== video) blockStart(Math.floor(t));
+    const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+    const end = Math.min(blk.start + len, dur);
+    // un salto a mano fuera del bloque arranca un bloque nuevo desde ahí, primero en español
+    // justo después de un salto (tuyo o del modo) se espera a que el video llegue antes de decidir nada
+    const settling = Date.now() < seekGuard;
+    if (t < blk.start - 2 || t > end + 2) {
+      if (settling) return false;
+      blockStart(Math.floor(t)); toast(`Bloque nuevo desde ${fmtT(t)}: primero en español`);
+      return false;
+    }
+    pill.textContent = `${blk.phase === 'es' ? 'Español' : 'Inglés'} · ${fmtT(Math.max(0, Math.min(t, end) - blk.start))} / ${fmtT(end - blk.start)}`;
+    pill.classList.remove('hidden');
+    if (settling || !playing() && !(video.ended && blk.phase === 'es')) return false;
+    if (t < end - 0.15) return false;
+    if (blk.phase === 'es') {
+      blk.phase = 'en'; seek(blk.start + 0.01); seekGuard = Date.now() + 1500;
+      if (video.ended) video.play?.().catch(() => {});
+      toast(`Ahora los mismos ${CFG.blockMin} minutos con subtítulos en inglés`, 3500);
+    } else if (end < dur) {
+      blk.start = end; blk.phase = 'es';
+      toast(`Siguiente bloque: primero en español`, 3000);
+    } else return false;
+    renderLine();
+    return true;
+  }
+
   function tick() {
     if (location.href !== pageKey && !location.hostname.includes('crunchyroll')) {  // otro video en sitios de una sola página
       const sameVideo = location.hostname.includes('youtube') && new URL(location.href).searchParams.get('v') === new URL(pageKey).searchParams.get('v');
@@ -504,6 +549,7 @@
     const subsEl = $('subs');
     if (CFG.position === 'top') { subsEl.style.top = CFG.pos + '%'; subsEl.style.bottom = 'auto'; } else { subsEl.style.bottom = (CFG.pos + (controlsUp ? 9 : 0)) + '%'; subsEl.style.top = 'auto'; }
     const t = video.currentTime + offset, idx = idxAt(t), cue = P()[curIdx];
+    if (blockTick(video.currentTime)) return;
     // después de un salto manual solo se actualiza la frase: no se repite ni se pausa la anterior
     if (Date.now() < seekGuard && idx !== curIdx) { curIdx = idx; loopIdx = idx; loops = 0; stoppedAt = -1; renderLine(); return; }
     // repetir cada frase varias veces
@@ -839,7 +885,7 @@
     const k = e.target.closest('[data-k]')?.dataset.k;
     if (!k) return;
     if (k === 'more') { $('menu').classList.toggle('hidden'); return; }
-    if (k !== 'mode-pause' && k !== 'mode-hide' && k !== 'more') $('menu').classList.add('hidden');
+    if (k !== 'mode-pause' && k !== 'mode-hide' && k !== 'mode-block' && k !== 'more') $('menu').classList.add('hidden');
     if (k === 'prev') prevLine();
     if (k === 'slow') slowLine();
     if (k === 'say') sayLine();
@@ -866,6 +912,13 @@
     if (k === 'panel') { const p = $('panel'); p.classList.toggle('hidden'); box.classList.toggle('panel-open', !p.classList.contains('hidden')); if (!p.classList.contains('hidden')) buildPanel(); }
     if (k === 'mode-pause') { setCfg({ autoPause: !CFG.autoPause }); toast(CFG.autoPause ? 'Shadowing: pausa al final de cada frase' : 'Shadowing desactivado'); }
     if (k === 'mode-hide') { setCfg({ onlyOnPause: !CFG.onlyOnPause }); toast(CFG.onlyOnPause ? 'Subtítulos solo al pausar' : 'Subtítulos siempre visibles'); }
+    if (k === 'mode-block') {
+      blk = null; setCfg({ blockMode: !CFG.blockMode });
+      if (!CFG.blockMode) return toast('Modo bloques desactivado');
+      if (video) blockStart(Math.floor(video.currentTime));
+      if (!secondaryKey && !autoTr) { trForced = true; trFailed = false; trTries = 0; scheduleAutoTr(0); }  // hace falta la traducción al español
+      toast(`Bloques de ${CFG.blockMin} min: primero en español, después lo mismo en inglés`, 3500);
+    }
   });
   $('file').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -889,7 +942,7 @@
     const click = sel => () => root.querySelector(sel).click();
     const ACTIONS = {
       prev: prevLine, next: nextLine, repeat: repeatLine, slow: slowLine, say: sayLine, record: recordLine, saveLine,
-      panel: click('[data-k="panel"]'), shadow: click('[data-k="mode-pause"]'), onlyPause: click('[data-k="mode-hide"]'),
+      panel: click('[data-k="panel"]'), shadow: click('[data-k="mode-pause"]'), onlyPause: click('[data-k="mode-hide"]'), blocks: click('[data-k="mode-block"]'),
       toggleTr: () => setCfg({ showSecondary: !CFG.showSecondary }), togglePrim: () => setCfg({ showPrimary: !CFG.showPrimary }),
       offDown: () => { setOffset(offset - 0.25); toast(`Desfase: ${offset.toFixed(2)} s (se guarda para este sitio)`); renderLine(); },
       offUp: () => { setOffset(offset + 0.25); toast(`Desfase: ${offset.toFixed(2)} s (se guarda para este sitio)`); renderLine(); },

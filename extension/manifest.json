@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "G'day · subtítulos para aprender inglés",
   "short_name": "G'day",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Subtítulos dobles e interactivos en Netflix, YouTube, Prime Video, Disney+, Max, Crunchyroll y más. Tocá una palabra para traducirla y guardarla en G'day, o agregá de un toque las palabras más útiles del episodio para tu nivel.",
   "icons": {
     "16": "icons/16.png",

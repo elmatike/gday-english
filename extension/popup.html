@@ -67,6 +67,8 @@ kbd { background: var(--s2); border: 1px solid var(--line); border-radius: 5px; 
     <div class="card">
       <label class="row"><span>Subtítulos solo al pausar (entrenar el oído)</span><input type="checkbox" data-c="onlyOnPause"></label>
       <label class="row"><span>Shadowing: pausa al final de cada frase</span><input type="checkbox" data-c="autoPause"></label>
+      <label class="row"><span>Bloques: cada tramo primero con subtítulos en español y después el mismo en inglés</span><input type="checkbox" data-c="blockMode"></label>
+      <label class="row"><span>Duración de cada bloque</span><select data-c="blockMin" data-num><option value="2">2 minutos</option><option value="3">3 minutos</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option></select></label>
       <label class="row"><span>Repetir cada frase</span><select data-c="loopCount" data-num><option value="1">No repetir</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="5">5 veces</option></select></label>
       <label class="row"><span>Velocidad del botón “Lento”</span><select data-c="slowRate" data-num><option value="0.5">0,5x</option><option value="0.6">0,6x</option><option value="0.7">0,7x</option><option value="0.8">0,8x</option></select></label>
       <label class="row"><span>Velocidad al abrir un video</span><select data-c="defaultRate" data-num><option value="0.75">0,75x</option><option value="0.85">0,85x</option><option value="1">Normal</option><option value="1.25">1,25x</option></select></label>
