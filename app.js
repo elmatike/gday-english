@@ -5,6 +5,7 @@ let TATOEBA = [];
 import('./tatoeba-data.js').then(m => { TATOEBA = m.default.map(([lvl, en, es, tid]) => ({ id: 't' + tid, lvl, en, es, tid })); }).catch(() => {});
 const readPool = () => TATOEBA.length ? [...SHADOW, ...TATOEBA] : SHADOW;
 import { watchView, watchActions } from './watch.js';
+import { grammarView, grammarActions } from './grammar.js';
 import { lobbyView, closetView, lobbyActions } from './lobby.js';
 import { practiceViews, practiceActions, remindSettings } from './practice.js';
 import { ankiViews, ankiActions, loadCollection, counts, ext, colForCloud, colFromCloud, fsrsBox } from './anki.js';
@@ -1136,12 +1137,13 @@ setInterval(() => {
 }, 1000);
 
 views.watch = watchView;
+views.grammar = grammarView;
 views.lobby = lobbyView;
 views.closet = closetView;
 views.review = views.shadow;
 Object.assign(views, practiceViews);
 Object.assign(views, ankiViews);
-Object.assign(actions, watchActions, practiceActions, ankiActions, lobbyActions);
+Object.assign(actions, watchActions, grammarActions, practiceActions, ankiActions, lobbyActions);
 const getSession = () => session;
 export { levelInfo, checkLevel, totalHours };
 export { pickFresh, markSeen };

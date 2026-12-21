@@ -446,3 +446,23 @@ button.accitem { cursor: pointer; font: inherit; font-family: "Pixelify Sans", u
 .mazos ul.list li { padding: 7px 10px; font-size: 14px; gap: 8px; box-sizing: border-box; min-width: 0; max-width: 100%; }
 .mazos ul.list li .muted { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mazos ul.list li.on { border-color: var(--violet); }
+
+/* Gramática */
+.gbar { margin: 4px 0 2px; }
+.gnow { gap: 10px; }
+.gtitle { font-size: 20px; line-height: 1.3; }
+.gplayer { width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: #000; }
+.gplayer iframe { width: 100%; height: 100%; border: 0; display: block; }
+.gnow .row { flex-wrap: wrap; justify-content: center; }
+.glist { list-style: none; padding: 0; display: grid; gap: 8px; }
+.glist li { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px 6px 6px; }
+.glist li.next { border-color: var(--violet); }
+.glist li.on { background: var(--surface2); }
+.gopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gopen img { width: 96px; aspect-ratio: 16/9; object-fit: cover; border-radius: 9px; background: #000; flex: none; }
+.gopen span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gopen i { font-style: normal; font-size: 12px; color: var(--violet2); }
+.gopen b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.glist li.ok .gopen b { color: var(--muted); }
+.gcheck { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.glist li.ok .gcheck { background: var(--ok); border-color: var(--ok); }
