@@ -1,6 +1,5 @@
 // G'day · servicio de fondo: diccionario de G'day y libreta de palabras.
 // Primero prueba G'day en tu compu (python3 server.py); si no está, usa la versión publicada.
-importScripts('anthropic.min.js', 'claude-core.js');
 const LOCAL = 'http://localhost:5190';
 const WEB = 'https://gday-english.vercel.app';
 const DECK = 'Palabras de videos';
@@ -121,22 +120,6 @@ const addWatch = sec => watchDo(w => { const k = dayKey(); w[k] = Math.min(16 * 
 const watchPending = () => watchDo(w => ({ ...w }));
 const watchDone = days => watchDo(w => { for (const [k, v] of Object.entries(days || {})) if (w[k]) w[k] -= Math.max(0, Math.floor(+v || 0)); });
 
-// "Preguntar": la conexión con Claude la pasa la página de G'day (bridge.js) y no sale de este servicio:
-// los sitios de video nunca ven la clave ni el permiso, solo mandan la pregunta y reciben la respuesta.
-const GDAY_ORIGINS = [WEB, LOCAL, 'http://127.0.0.1:5190', 'https://gday.app', 'https://www.gday.app'];
-async function setClaude(conn, url) {
-  const base = new URL(url).origin;
-  if (!GDAY_ORIGINS.includes(base)) return;
-  if (conn?.mode === 'owner' && conn.token) return chrome.storage.local.set({ gdayClaude: { mode: 'owner', token: String(conn.token), base } });
-  if (conn?.mode === 'key' && conn.key) return chrome.storage.local.set({ gdayClaude: { mode: 'key', key: String(conn.key), base } });
-  const { gdayClaude } = await chrome.storage.local.get('gdayClaude');
-  if (gdayClaude?.base === base) await chrome.storage.local.remove('gdayClaude');  // se desconectó en esa misma página
-}
-async function askClaude(turns) {
-  const { gdayClaude } = await chrome.storage.local.get('gdayClaude');
-  try { return await GdayClaude.ask(gdayClaude, turns); } catch (e) { return { error: e.message, code: e.code || 'claude' }; }
-}
-
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === 'badge' && sender.tab?.id != null) {  // "EN" o "EN+ES" en el ícono cuando hay subtítulos
     chrome.action.setBadgeText({ tabId: sender.tab.id, text: m.text });
@@ -153,9 +136,6 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       if (m.type === 'translate') return reply(await call(WEB, '/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: (m.lines || []).slice(0, 80) }) }, 50000));
       if (m.type === 'synced') { await markSynced(m.keys || []); if (sender.tab) closeAutoTab(sender.tab.id); return reply({ ok: true }); }
       if (m.type === 'profile') { await chrome.storage.local.set({ gdayProfile: { level: m.level, known: m.known, levels: m.levels, mastered: m.mastered || [], hours: m.hours || 0, at: Date.now() } }); return reply({ ok: true }); }
-      if (m.type === 'claude') { await setClaude(m.conn, sender.url); return reply({ ok: true }); }
-      if (m.type === 'ask') return reply(await askClaude(m.turns || []));
-      if (m.type === 'openSettings') { await chrome.tabs.create({ url: WEB + '/#settings' }); return reply({ ok: true }); }
       if (m.type === 'mine') return reply(await mine(m.items || []));
       if (m.type === 'dict') return reply(await dictApi('/api/dict?w=' + encodeURIComponent(m.cands.join('|'))));
       if (m.type === 'save') return reply(await saveWord(m.item));

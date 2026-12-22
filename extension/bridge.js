@@ -15,7 +15,6 @@
       const w = await send({ type: 'watchPending' });
       if (w?.days && Object.keys(w.days).length) window.postMessage({ __gdayExt: 'watch', days: w.days }, location.origin);
     }
-    if (d.__gdayExt === 'claude') await send({ type: 'claude', conn: d.conn && typeof d.conn === 'object' ? d.conn : null });
     if (d.__gdayExt === 'watchDone' && d.days && typeof d.days === 'object') await send({ type: 'watchDone', days: d.days });
     if (d.__gdayExt === 'done' && Array.isArray(d.keys)) await send({ type: 'synced', keys: d.keys.map(String) });
     // tu nivel y las palabras que ya tenés: los usa el botón "+ Palabras"

@@ -600,15 +600,6 @@ document.addEventListener('pointerdown', e => {
   watchActions.wpopclose(null, !e.target.closest?.('[data-a]'));
 }, true);
 
-// Para "Preguntale a Claude": solo texto, los subtítulos cercanos a la frase actual.
-export function videoContext() {
-  if (!W?.cues.length) return '';
-  const i = Math.max(0, W.cur), from = Math.max(0, i - 15);
-  return `Video: ${W.title || 'sin título'}\nSubtítulos (la frase actual está marcada con >>):\n`
-    + W.cues.slice(from, i + 4).map((c, k) => `${from + k === i ? '>> ' : ''}${c.text}`).join('\n') + (W.es[i] ? `\nTraducción que ve de la frase actual: ${W.es[i]}` : '');
-}
-videoContext.pause = () => { if (W?.p?.playing()) W.p.pause(); };
-
 export const watchView = () => sessBanner() + (W ? playerView() : libraryView());
 
 /* ---------- acciones ---------- */

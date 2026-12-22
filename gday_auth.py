@@ -30,8 +30,6 @@ import urllib.request
 from http.cookies import SimpleCookie
 from urllib.parse import urlparse
 
-import gday_claude
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, 'data')
 SCOPES = 'openid email https://www.googleapis.com/auth/drive.appdata'
@@ -422,10 +420,6 @@ def handle(req):
         sealed = seal({'rt': rt, 'email': _email_of(d.get('id_token', '')), 't': int(time.time())})
         return back('ok', [clear_state, ('Set-Cookie', _set_cookie(COOKIE, sealed, req, COOKIE_DAYS * 86400))])
 
-    if a == 'ask' and req.headers.get('Authorization'):  # la extensión: permiso firmado, sin cookies
-        email = gday_claude.bearer_email(req, unseal)
-        return out(*gday_claude.ask(req, email)) if email else out({'error': 'expired'}, 401)
-
     if not _same_origin(req):
         return out({'error': 'origen no permitido'}, 403)
     sess = unseal(_cookies(req).get(COOKIE, ''))
@@ -442,11 +436,6 @@ def handle(req):
         # se renueva la cookie para que la sesión no venza mientras se use
         return out({'signedIn': True, 'email': sess.get('email', ''), 'access_token': d['access_token'], 'expires_in': d.get('expires_in', 3600)},
                    200, [('Set-Cookie', _set_cookie(COOKIE, _cookies(req)[COOKIE], req, COOKIE_DAYS * 86400))])
-
-    if a == 'claude':
-        return out(gday_claude.status(sess, seal))
-    if a == 'ask':
-        return out(*gday_claude.ask(req, (sess or {}).get('email')))
 
     if a in ('rank', 'rankpost', 'rankleave'):
         return _rank(req, a, sess, out)

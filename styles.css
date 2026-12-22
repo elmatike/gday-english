@@ -466,16 +466,3 @@ button.accitem { cursor: pointer; font: inherit; font-family: "Pixelify Sans", u
 .glist li.ok .gopen b { color: var(--muted); }
 .gcheck { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
 .glist li.ok .gcheck { background: var(--ok); border-color: var(--ok); }
-
-/* Preguntale a Claude */
-#askbtn { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 40; border: 1px solid var(--violet); background: var(--surface2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 99px; cursor: pointer; box-shadow: 0 6px 20px #0006; }
-#askbtn[hidden], #askbox[hidden] { display: none; }
-#askbox { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 41; width: min(400px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 110px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 40px #0008; overflow: hidden; }
-#askbox header { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); } #askbox header b { flex: 1; }
-.askx { background: none; border: 0; color: var(--muted); font-size: 24px; line-height: 1; padding: 2px 6px; cursor: pointer; }
-.askmsgs { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
-.askme { align-self: flex-end; max-width: 85%; background: var(--surface2); border-radius: 14px; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.askai { display: grid; gap: 8px; overflow-wrap: anywhere; } .askai ul { padding-left: 18px; display: grid; gap: 4px; } .askai p b, .askai li b { color: var(--violet2); }
-.askcard { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font: inherit; font-size: 14px; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; cursor: pointer; }
-.askcard em { font-style: normal; color: var(--violet2); white-space: nowrap; } .askcard:disabled { cursor: default; opacity: .7; }
-#askform { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); } #askform textarea { resize: none; field-sizing: content; max-height: 120px; font-size: 16px; padding: 9px 12px; } #askform .btn { width: auto; padding: 9px 14px; }
