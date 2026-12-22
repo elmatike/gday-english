@@ -1,1 +1,2 @@
 yt-dlp
+anthropic>=1,<2

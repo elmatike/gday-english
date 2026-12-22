@@ -24,7 +24,7 @@
     wordColors: true, colorLearning: '#a78bfa', showKnown: false, colorKnown: '#5eead4', hoverDelay: 180, pauseOnLookup: true, fullPop: false,
     ttsRate: 0.9, ttsVoice: '',
     keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', record: 'v', saveLine: 'g', panel: 't', shadow: 'r',
-      onlyPause: 'h', blocks: 'b', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
+      onlyPause: 'h', blocks: 'b', ask: 'p', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
   };
   const merge = saved => ({ ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } });
   let CFG = { ...DEF };
@@ -290,6 +290,18 @@
 .pop.mini button{padding:4px 9px}.pop.mini .more{border:0;font-size:16px;line-height:1;padding:2px 6px}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#7c3aed;color:#fff;padding:9px 14px;border-radius:14px;max-width:min(80vw,560px);text-align:center;font:500 13px -apple-system,sans-serif;z-index:2147483647;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
+.ask{position:fixed;z-index:2147483647;left:16px;top:60px;width:min(380px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 140px));display:flex;flex-direction:column;background:#0f0a18;color:#f1ecfb;border:1px solid #7c3aed;border-radius:14px;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 12px 40px #000a}
+.ask header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #2c2244}.ask header b{flex:1}
+.ask .msgs{overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:9px}
+.ask p,.ask ul{margin:0}.ask ul{padding-left:18px}.ask .muted{color:#9a8fb5}.ask .err{color:#fb7185}
+.ask .me{align-self:flex-end;max-width:85%;background:#2a1d4a;border-radius:12px;padding:6px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask .ai{display:grid;gap:7px;overflow-wrap:anywhere}.ask .ai p b,.ask .ai li b{color:#c4b5fd}
+.ask button{all:unset;cursor:pointer}.ask button:focus-visible{outline:2px solid #8b5cf6}
+.ask .lnk{color:#c4b5fd;font-size:13px}.ask .cls{color:#9a8fb5;font-size:20px;line-height:1;padding:0 4px}
+.ask .card{display:flex;justify-content:space-between;gap:10px;border:1px solid #2c2244;border-radius:10px;padding:7px 10px;font-size:13px}.ask .card em{font-style:normal;color:#c4b5fd;white-space:nowrap}
+.ask form{display:flex;gap:8px;padding:10px;border-top:1px solid #2c2244}
+.ask textarea{all:unset;flex:1;min-width:0;background:#1e1730;border-radius:9px;padding:8px 10px;font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;max-height:90px;field-sizing:content}
+.ask .pri{background:#7c3aed;color:#fff;border-radius:9px;padding:8px 12px;font-weight:600;align-self:end}
 .blk{position:absolute;top:10px;left:10px;pointer-events:none;background:rgba(10,7,16,.8);color:#e6ddff;border:1px solid #7c3aed;border-radius:99px;padding:4px 11px;font:600 12px -apple-system,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 <div class="box" id="box">
@@ -300,6 +312,7 @@
     <button data-k="slow" class="wide-only" title="Repetir la frase más lento">Lento</button>
     <button data-k="record" class="wide-only" title="Decí la frase y te marca lo que se entendió">Decila vos</button>
     <button data-k="mine" id="mineBtn" title="Agrega a G'day las palabras más útiles de este episodio para tu nivel">+ Palabras</button>
+    <button data-k="ask" title="Preguntale a Claude sobre lo que dicen (lee solo los subtítulos)">Preguntar</button>
     <button data-k="more" id="moreBtn" title="Más opciones">Más ▾</button>
     <div class="menu hidden" id="menu">
       <span class="badge" id="badge"></span>
@@ -318,6 +331,7 @@
   <div class="panel hidden" id="panel"><header><input id="q" placeholder="Buscar en la transcripción"><button class="x" data-k="panel">×</button></header><ol id="list"></ol></div>
 </div>
 <div class="pop hidden" id="pop"></div>
+<div class="ask hidden" id="ask" role="dialog" aria-label="Preguntale a Claude"></div>
 <div class="toast" id="toast"></div>`;
   const $ = id => root.getElementById(id);
   const box = $('box'), l1 = $('l1'), l2 = $('l2'), pop = $('pop');
@@ -754,7 +768,7 @@
     l1.querySelectorAll('.w').forEach((s, k) => s.classList.toggle('sel', kind === 'video' && k >= from && k <= to));
     pop.classList.remove('hidden');
     pop.innerHTML = full ? `<div class="hw"><span>${esc(raw)}</span><button class="x" data-p="close">×</button></div><p class="muted">Buscando…</p>`
-      : `<span class="mtr">…</span><button data-p="known">Ya la sé</button><button class="more" data-p="more" title="Ver más">⋯</button>`;
+      : `<span class="mtr">…</span><button data-p="known">Ya la sé</button>${kind === 'video' ? '<button data-p="ask" title="Preguntale a Claude">Preguntar</button>' : ''}<button class="more" data-p="more" title="Ver más">⋯</button>`;
     place(anchor);
     const known = kind === 'video' ? secondaryFor(P()[curIdx]) : '';
     st.ctxTr = known;
@@ -778,7 +792,7 @@
     const hi = esc(context).replace(new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), m => `<b>${m}</b>`);
     pop.innerHTML = `<div class="hw"><span>${esc(st.word)}</span><button class="x" data-p="close">×</button></div>${defs}
       ${context && context !== raw ? `<div class="ctx">${hi}<div class="tr" id="ctxtr">${esc(st.ctxTr)}</div></div>` : ''}
-      <div class="row"><button data-p="say">Escuchar</button><button class="pri" data-p="save">Guardar en G'day</button><button data-p="known">Ya la sé</button>
+      <div class="row"><button data-p="say">Escuchar</button><button class="pri" data-p="save">Guardar en G'day</button><button data-p="known">Ya la sé</button>${kind === 'video' ? '<button data-p="ask">Preguntar</button>' : ''}
       <a href="${DICTS[CFG.dictSite]?.[1](encodeURIComponent(st.word)) || DICTS.wordreference[1](encodeURIComponent(st.word))}" target="_blank" rel="noopener">${DICTS[CFG.dictSite]?.[0] || 'WordReference'}</a>
       ${CFG.showYouglish ? `<a href="https://youglish.com/pronounce/${encodeURIComponent(st.word)}/english/aus" target="_blank" rel="noopener" title="Escuchala en videos reales">YouGlish</a>` : ''}</div>`;
     place(anchor);
@@ -830,7 +844,78 @@
       toast(`“${popState.word}” marcada como conocida`); closePop();
     }
     if (k === 'save') save(popState, false);
+    if (k === 'ask') { const w = popState.raw, resume = pausedByUs; pausedByUs = false; closePop(); askOpen(`¿Qué quiere decir “${w}” acá?`, resume); }
   });
+
+  /* ---------- Preguntale a Claude ---------- */
+  // Manda solo texto: el título y los subtítulos cercanos. La pregunta sale por background.js, que tiene la conexión.
+  const askEl = $('ask');
+  let askTurns = [], askBusy = false, askErr = null, askDraft = '', askPaused = false;
+  function askContext() {
+    const cues = P(), i = Math.max(0, curIdx), from = Math.max(0, i - 15), es = secondaryFor(cues[i]) || lineTr.get(cues[i]?.text) || '';
+    return `Video: ${document.title}\nSubtítulos (la frase actual está marcada con >>):\n` + cues.slice(from, i + 4).map((c, k) => `${from + k === i ? '>> ' : ''}${c.text}`).join('\n')
+      + (es ? `\nTraducción que ve de la frase actual: ${es}` : '');
+  }
+  function askOpen(q = '', paused = false) {
+    if (playing()) { video.pause(); paused = true; }
+    askPaused ||= paused; if (q) askDraft = q; askErr = null;
+    askEl.classList.remove('hidden'); askDraw(true);
+  }
+  function askClose() {
+    askEl.classList.add('hidden'); root.activeElement?.blur();
+    if (askPaused && CFG.resumeAfter && video?.paused) video.play();
+    askPaused = false;
+  }
+  function askDraw(focus) {
+    const G = globalThis.GdayClaude, off = askErr && ['none', 'expired', 'noowner', 'badkey'].includes(askErr.code);
+    askEl.innerHTML = `<header><b>Preguntale a Claude</b>${askTurns.length ? '<button class="lnk" data-q="new">Nueva</button>' : ''}<button class="cls" data-q="close" aria-label="Cerrar">×</button></header>
+      <div class="msgs" aria-live="polite">${!askTurns.length && !askErr ? '<p class="muted">Preguntá lo que no entiendas. Claude lee los subtítulos, no ve la imagen.</p>' : ''}
+      ${askTurns.map((t, i) => `<div class="me">${esc(t.q)}</div>${t.a ? `<div class="ai">${G.html(t.a)}${t.cards.map((c, k) => `<button class="card" data-q="card" data-i="${i}" data-n="${k}"><span><b>${esc(c.en)}</b> ${esc(c.es)}</span><em>${c.saved ? '✓ Guardada' : '+ Tarjeta'}</em></button>`).join('')}</div>` : ''}`).join('')}
+      ${askBusy ? '<p class="muted">Pensando…</p>' : ''}${askErr ? `<p class="err">${esc(askErr.error)}</p>${off ? '<button class="lnk" data-q="settings">Abrir los Ajustes de G\'day</button>' : ''}` : ''}</div>
+      <form><textarea rows="1" maxlength="2000" placeholder="Escribí tu pregunta" aria-label="Tu pregunta"></textarea><button class="pri" type="button" data-q="send">Enviar</button></form>`;
+    const ta = askEl.querySelector('textarea'), me = [...askEl.querySelectorAll('.me')].at(-1), box = askEl.querySelector('.msgs');
+    ta.value = askDraft;
+    if (me) box.scrollTop = me.offsetTop - box.offsetTop - 8;
+    if (focus) ta.focus();
+  }
+  async function askSend() {
+    const q = askEl.querySelector('textarea').value.trim();
+    if (!q || askBusy) return;
+    const t = { q, context: askContext() }, turns = askTurns; turns.push(t);
+    askBusy = true; askErr = null; askDraft = ''; askDraw(true);
+    const r = await send({ type: 'ask', turns: turns.map(({ q, context, a }) => ({ q, context, a })) });
+    askBusy = false;
+    if (askTurns === turns) {
+      if (r?.answer) { t.a = r.answer; t.cards = r.cards || []; }
+      else { turns.pop(); askErr = r?.error ? r : { error: 'La extensión se actualizó: recargá esta página.' }; askDraft = q; }
+    }
+    askDraw(!askEl.classList.contains('hidden'));
+  }
+  askEl.addEventListener('input', e => { askDraft = e.target.value; });
+  askEl.addEventListener('submit', e => e.preventDefault());
+  askEl.addEventListener('click', async e => {
+    const el = e.target.closest('[data-q]'), k = el?.dataset.q;
+    if (k === 'close') askClose();
+    if (k === 'send') askSend();
+    if (k === 'new') { askTurns = []; askErr = null; askDraft = ''; askDraw(true); }
+    if (k === 'settings') send({ type: 'openSettings' });
+    if (k === 'card') {
+      const c = askTurns[+el.dataset.i].cards[+el.dataset.n];
+      if (c.saved) return;
+      const r = await send({ type: 'save', item: { word: c.en, tr: c.es, ctx: c.ex, ctxTr: c.exEs, kind: 'frase', url: location.href, title: document.title, t: video ? Math.round(video.currentTime) : null } });
+      if (!r?.ok) return toast('No se pudo guardar');
+      c.saved = true; toast(r.dup ? 'Ya la tenías guardada' : 'Tarjeta guardada'); askDraw(true);
+    }
+  });
+  // Mientras escribís, el sitio no tiene que enterarse de las teclas (en Netflix y YouTube son atajos del reproductor).
+  for (const type of ['keydown', 'keyup', 'keypress']) window.addEventListener(type, e => {
+    const el = e.composedPath()[0];
+    if (!(el instanceof Node) || !askEl.contains(el)) return;
+    e.stopImmediatePropagation();
+    if (type !== 'keydown') return;
+    if (e.key === 'Escape') { e.preventDefault(); askClose(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && el.tagName === 'TEXTAREA') { e.preventDefault(); askSend(); }
+  }, true);
 
   // pasar el mouse o hacer clic sobre una palabra del subtítulo
   let hoverTimer;
@@ -892,6 +977,7 @@
     if (k === 'record') recordLine();
     if (k === 'saveLine') saveLine();
     if (k === 'mine') mineWords();
+    if (k === 'ask') askEl.classList.contains('hidden') ? askOpen() : askClose();
     if (k === 'next') nextLine();
     if (k === 'repeat') repeatLine();
     if (k === 'autotr') {
@@ -938,11 +1024,11 @@
     const tag = (e.composedPath()[0]?.tagName || '').toLowerCase();
     if (['input', 'textarea', 'select'].includes(tag) || e.composedPath()[0]?.isContentEditable) return;
     const k = e.key.toLowerCase();
-    if (k === 'escape') return closePop();
+    if (k === 'escape') { if (!askEl.classList.contains('hidden')) askClose(); return closePop(); }
     const click = sel => () => root.querySelector(sel).click();
     const ACTIONS = {
       prev: prevLine, next: nextLine, repeat: repeatLine, slow: slowLine, say: sayLine, record: recordLine, saveLine,
-      panel: click('[data-k="panel"]'), shadow: click('[data-k="mode-pause"]'), onlyPause: click('[data-k="mode-hide"]'), blocks: click('[data-k="mode-block"]'),
+      panel: click('[data-k="panel"]'), shadow: click('[data-k="mode-pause"]'), onlyPause: click('[data-k="mode-hide"]'), blocks: click('[data-k="mode-block"]'), ask: () => askOpen(),
       toggleTr: () => setCfg({ showSecondary: !CFG.showSecondary }), togglePrim: () => setCfg({ showPrimary: !CFG.showPrimary }),
       offDown: () => { setOffset(offset - 0.25); toast(`Desfase: ${offset.toFixed(2)} s (se guarda para este sitio)`); renderLine(); },
       offUp: () => { setOffset(offset + 0.25); toast(`Desfase: ${offset.toFixed(2)} s (se guarda para este sitio)`); renderLine(); },

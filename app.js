@@ -6,6 +6,7 @@ import('./tatoeba-data.js').then(m => { TATOEBA = m.default.map(([lvl, en, es, t
 const readPool = () => TATOEBA.length ? [...SHADOW, ...TATOEBA] : SHADOW;
 import { watchView, watchActions } from './watch.js';
 import { grammarView, grammarActions } from './grammar.js';
+import { claudeSettings, claudeActions, claudeSync } from './claude.js';
 import { lobbyView, closetView, lobbyActions } from './lobby.js';
 import { practiceViews, practiceActions, remindSettings } from './practice.js';
 import { ankiViews, ankiActions, loadCollection, counts, ext, colForCloud, colFromCloud, fsrsBox } from './anki.js';
@@ -875,6 +876,7 @@ const views = {
         <p class="muted">${ext.version ? `✓ Extensión instalada (versión ${esc(ext.version)}). Las palabras que guardás en videos aparecen acá solas cada vez que abrís G'day.${ext.version < '1.4' ? ' <b>Actualizala</b> (descargala de nuevo) para que el tiempo de tus videos también cuente.' : ' El tiempo que mirás videos con subtítulos en inglés también suma a tu inmersión.'}` : 'Las palabras que guardás en videos se agregan a tus tarjetas cada vez que abrís G\'day en este navegador. El tiempo que mirás videos con subtítulos en inglés también suma a tu inmersión.'}</p></div>
       ${remindSettings()}
       ${cloudSettings()}
+      ${claudeSettings()}
       <h3>Respaldo</h3>
       ${persisted === true ? '<p class="muted">✓ Tu progreso está protegido: el navegador no lo va a borrar por su cuenta. Solo se pierde si borrás los datos del navegador a mano.</p>'
         : persisted === false ? `<p class="tip">El navegador todavía no protege tu progreso: si le falta espacio, podría borrarlo. Para que lo proteja, instalá G'day como app (en Chrome: menú ⋮ → Transmitir, guardar y compartir → Instalar) o agregala a favoritos, y volvé a probar.</p>
@@ -1143,7 +1145,7 @@ views.closet = closetView;
 views.review = views.shadow;
 Object.assign(views, practiceViews);
 Object.assign(views, ankiViews);
-Object.assign(actions, watchActions, grammarActions, practiceActions, ankiActions, lobbyActions);
+Object.assign(actions, watchActions, grammarActions, claudeActions, practiceActions, ankiActions, lobbyActions);
 const getSession = () => session;
 export { levelInfo, checkLevel, totalHours };
 export { pickFresh, markSeen };
@@ -1162,7 +1164,7 @@ loadCollection().then(() => cloudInit({
   },
   getCol: colForCloud,
   setCol: colFromCloud,
-  changed: () => { if (route() === 'settings') render(); },
+  changed: () => { claudeSync(); if (route() === 'settings') render(); },
   toast,
 }));
 watchColSaves(() => cloudSaved('col'));

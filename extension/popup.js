@@ -9,11 +9,11 @@ const DEF = {
   wordColors: true, colorLearning: '#a78bfa', showKnown: false, colorKnown: '#5eead4', hoverDelay: 180, pauseOnLookup: true, fullPop: false,
   ttsRate: 0.9, ttsVoice: '',
   keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', record: 'v', saveLine: 'g', panel: 't', shadow: 'r',
-    onlyPause: 'h', blocks: 'b', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
+    onlyPause: 'h', blocks: 'b', ask: 'p', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
 };
 const merge = saved => ({ ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } });
 const KEY_NAMES = { prev: 'Frase anterior', repeat: 'Repetir la frase', next: 'Frase siguiente', slow: 'Repetir más lento', say: 'Leer la frase con voz',
-  record: 'Decir la frase (puntaje)', saveLine: 'Guardar la frase', shadow: 'Shadowing', onlyPause: 'Subtítulos solo al pausar', blocks: 'Bloques español → inglés', panel: 'Transcripción',
+  record: 'Decir la frase (puntaje)', saveLine: 'Guardar la frase', shadow: 'Shadowing', onlyPause: 'Subtítulos solo al pausar', blocks: 'Bloques español → inglés', panel: 'Transcripción', ask: 'Preguntarle a Claude',
   toggleTr: 'Mostrar u ocultar traducción', togglePrim: 'Mostrar u ocultar inglés', speedDown: 'Más lento', speedUp: 'Más rápido',
   offDown: 'Subtítulos antes', offUp: 'Subtítulos después' };
 const $ = s => document.querySelector(s);
