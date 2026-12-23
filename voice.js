@@ -2,10 +2,10 @@
 // No se descarga ningún modelo. Cada frase se baja una sola vez y queda guardada en el navegador: después suena al instante
 // (y sin internet). Las tarjetas que vienen se piden de antemano para que no haya espera.
 
-export const VOICES = [
+export const VOICES = [  // la primera es la predeterminada
+  ['aura-2-hyperion-en', 'Hyperion · australiano'], ['aura-2-theia-en', 'Theia · australiana'],
   ['aura-2-pandora-en', 'Pandora · británica'], ['aura-2-draco-en', 'Draco · británico'],
   ['aura-2-thalia-en', 'Thalia · estadounidense'], ['aura-2-arcas-en', 'Arcas · estadounidense'],
-  ['aura-2-theia-en', 'Theia · australiana'], ['aura-2-hyperion-en', 'Hyperion · australiano'],
 ];
 export const cloudVoice = { state: 'unknown' };  // unknown · ready · noconfig · limit · error
 
