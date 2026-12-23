@@ -7,6 +7,7 @@
         "includeFiles": [
           "gday_core.py",
           "gday_auth.py",
+          "gday_tts.py",
           "dict/**"
         ],
         "excludeFiles": "{data/**,extension/**,vendor/**,server.py,collection.py,*.js,*.html,*.css,*.svg,*.webmanifest,_ext_test/**}",
@@ -35,7 +36,7 @@
       "continue": true
     },
     {
-      "src": "/api/(dict|search|subs|resolve|ping|transcribe|translate|auth)",
+      "src": "/api/(dict|search|subs|resolve|ping|transcribe|translate|auth|tts)",
       "dest": "/api/$1.py"
     }
   ]

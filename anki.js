@@ -704,8 +704,8 @@ function builtinCard(cid, shown) {
     ${ex && co.showExample !== false ? `<p class="ex" data-a="say" data-t="${esc(e.ex)}">${ex}</p><p class="exes">${esc(e.exEs)}</p>` : ''}`;
   return `<div class="card">${front}${back}</div>`;
 }
-// Con la voz natural, cada frase tarda unos segundos en generarse la primera vez: mientras mirás esta tarjeta,
-// se preparan de fondo la frase de ejemplo y las próximas tarjetas, así suenan al instante.
+// La voz natural viene del servidor: mientras mirás esta tarjeta,
+// se piden de fondo la frase de ejemplo y las próximas tarjetas, así suenan al instante.
 let prefetchedFor = null;
 function prefetchUpcoming(did, cid) {
   if (prefetchedFor === cid) return;

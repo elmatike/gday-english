@@ -11,7 +11,7 @@ import { practiceViews, practiceActions, remindSettings } from './practice.js';
 import { ankiViews, ankiActions, loadCollection, counts, ext, colForCloud, colFromCloud, fsrsBox } from './anki.js';
 import { kvGet, kvSet, watchColSaves } from './browser-col.js';
 import { cloud, cloudInit, cloudSaved, cloudLogin, cloudLogout, cloudSyncNow } from './cloud.js';
-import { speak, prefetch, hush, talking, lastTalk as lastTalkAt, kokoro, kokoroInit, kokoroStart, kokoroStop, KVOICES, enVoices, pickVoice as pickSysVoice } from './voice.js';
+import { speak, prefetch, hush, talking, lastTalk as lastTalkAt, cloudVoice, voiceInit, VOICES, enVoices, pickVoice as pickSysVoice } from './voice.js';
 
 /* ---------- utilidades y estado ---------- */
 const DAY = 864e5, KEY = 'gday-v1';
@@ -246,23 +246,20 @@ function addCustom(en, es, src, ex = '', exEs = '') {
 }
 
 /* ---------- voz ---------- */
-// La voz vive en voice.js: Kokoro (voz natural en el navegador) si la activaste en Ajustes, o la mejor voz del sistema.
+// La voz vive en voice.js: la natural, que se genera en el servidor, o la mejor voz del sistema.
 const synth = window.speechSynthesis;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const pickVoice = () => pickSysVoice(S.settings.voice);
-const voiceOpts = rate => ({ rate: rate || [0.85, 0.95, 1][S.settings.level - 1], kvoice: S.settings.kvoice || 'bf_emma', sysVoice: S.settings.voice });
+const voiceOpts = rate => ({ rate: rate || [0.85, 0.95, 1][S.settings.level - 1], voice: S.settings.natural === false ? '' : S.settings.nvoice || VOICES[0][0], sysVoice: S.settings.voice });
 const say = (text, rate) => speak(text, voiceOpts(rate));
 const sayNext = (text, rate) => prefetch(text, voiceOpts(rate));
 if (synth) synth.onvoiceschanged = () => { if (route() === 'settings') render(); };
-const kRender = { at: 0, t: 0 };
-// redibuja Ajustes como mucho cada 400 ms, pero sin perder el último cambio (por ejemplo "ya está descargada")
-kokoroInit(() => {
-  if (route() !== 'settings') return;
-  clearTimeout(kRender.t);
-  const wait = 400 - (Date.now() - kRender.at || 0);
-  kRender.t = setTimeout(() => { kRender.at = Date.now(); if (route() === 'settings') render(); }, Math.max(0, wait));
-});
-if (S.settings.kokoro) setTimeout(() => kokoroStart({ auto: true }), 300);  // arranca enseguida: si ya está descargada, la primera frase la espera
+voiceInit(() => { if (route() === 'settings') render(); });
+// al apoyar el dedo o el mouse en "Escuchar" ya se pide el audio: se gana el tiempo hasta que soltás
+for (const ev of ['pointerover', 'pointerdown']) document.addEventListener(ev, e => {
+  const el = e.target.closest?.('button[data-a="say"], .card [data-a="say"]');
+  if (el) sayNext(el.dataset.t);
+}, { passive: true });
 
 // En celulares, grabar audio y reconocer voz a la vez se pelean por el micrófono: el reconocimiento queda sordo.
 const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
@@ -832,13 +829,12 @@ const views = {
       <label class="field check"><span>Grabar mi voz para escucharme</span><input type="checkbox" data-set="record" ${s.record ? 'checked' : ''}></label>
       ${MOBILE && SR && s.record && !useServerSTT() ? '<p class="muted">En el celular no se puede grabar y corregir la voz a la vez. En Shadowing y Consignas se corrige lo que decís; en el Diario hablado se graba tu voz.</p>' : ''}
       <h3>Voz</h3>
-      <label class="field check"><span>Voz natural (Kokoro): mucho más clara y menos robótica. Se descarga una sola vez (unos 90 MB) y funciona sin internet</span><input type="checkbox" data-a="kokoro" ${s.kokoro ? 'checked' : ''}></label>
-      ${s.kokoro ? (kokoro.state === 'ready' ? `<label class="field"><span>Voz natural</span><select data-set="kvoice">${KVOICES.map(([id, n]) => `<option value="${id}" ${(s.kvoice || 'bf_emma') === id ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
-        : kokoro.state === 'error' ? `<p class="tip">${esc(kokoro.error)}</p><button class="btn ghost sm" data-a="kokororetry">Reintentar</button>`
-        : `<div class="kprog"><div class="pbar"><i style="width:${kokoro.total ? Math.round(kokoro.loaded / kokoro.total * 100) : 2}%"></i></div>
-          <small>${kokoro.cached ? 'Cargando la voz natural (ya está descargada)…' : kokoro.total ? `Descargando la voz natural: ${Math.round(kokoro.loaded / 1e6)} de ${Math.round(kokoro.total / 1e6)} MB` : 'Preparando la voz natural…'} · mientras tanto habla la voz del sistema</small></div>`) : ''}
-      ${s.kokoro && /iPhone|iPad|Android/i.test(navigator.userAgent) ? '<p class="muted">En celulares la voz natural puede tardar unos segundos en empezar a hablar la primera vez que dice cada frase.</p>' : ''}
-      <label class="field"><span>${s.kokoro ? 'Voz del sistema (de respaldo)' : 'Voz del sistema'}</span><select data-set="voice"><option value="">Automática: la mejor disponible</option>${vs.map(v => `<option value="${esc(v.voiceURI)}" ${s.voice === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${v.lang})</option>`).join('')}</select></label>
+      <label class="field check"><span>Voz natural: más clara y menos robótica. No hay que descargar nada. Es una voz artificial, generada por Deepgram</span><input type="checkbox" data-a="natural" ${s.natural !== false ? 'checked' : ''}></label>
+      ${s.natural !== false ? `<label class="field"><span>Voz natural</span><select data-set="nvoice">${VOICES.map(([id, n]) => `<option value="${id}" ${(s.nvoice || VOICES[0][0]) === id ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${{ noconfig: '<p class="tip">La voz natural todavía no está configurada en el servidor. Mientras tanto habla la voz del sistema.</p>',
+          limit: '<p class="tip">La voz natural llegó a su límite por ahora. Las frases que ya escuchaste siguen sonando igual; las nuevas, con la voz del sistema.</p>',
+          error: '<p class="tip">La voz natural no responde. Mientras tanto habla la voz del sistema.</p>' }[cloudVoice.state] || ''}` : ''}
+      <label class="field"><span>${s.natural !== false ? 'Voz del sistema (de respaldo)' : 'Voz del sistema'}</span><select data-set="voice"><option value="">Automática: la mejor disponible</option>${vs.map(v => `<option value="${esc(v.voiceURI)}" ${s.voice === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${v.lang})</option>`).join('')}</select></label>
       ${canHear() ? '' : `<p class="tip">Este navegador no reconoce voz. Para la corrección automática usá Chrome o Safari.</p>`}
       <button class="btn ghost" data-a="say" data-t="G'day mate, how are you going?">Probar voz</button>
       <h3>Apariencia</h3>
@@ -1059,8 +1055,7 @@ const actions = {
   reset() { if (confirm('¿Borrar todo tu progreso? No se puede deshacer.')) { S = defaults(); S.resetAt = Date.now(); save(); go('home'); } },
   cloudlogin() { cloudLogin(); },
   // al activarla se pide almacenamiento persistente: si no, el navegador puede borrar los 90 MB cuando le falta espacio
-  kokoro() { S.settings.kokoro = !S.settings.kokoro; save(); if (S.settings.kokoro) { askPersist(); kokoroStart(); } else kokoroStop(); render(); },
-  kokororetry() { kokoroStop(); kokoroStart(); render(); },
+  natural() { S.settings.natural = S.settings.natural === false; save(); render(); },
   async rankjoin() {
     const nick = ($('#ranknick')?.value || '').replace(/\s+/g, ' ').trim();
     if (!/^[\wáéíóúñüÁÉÍÓÚÑÜ .'-]{2,20}$/.test(nick)) return toast('El apodo tiene que tener de 2 a 20 letras o números');

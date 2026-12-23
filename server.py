@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 import collection
 import gday_auth
+import gday_tts
 import gday_core as core
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +51,8 @@ class Handler(SimpleHTTPRequestHandler):
             return core.serve_translate(self)
         if url.path == '/api/auth':
             return gday_auth.serve(self)
+        if url.path == '/api/tts':
+            return gday_tts.serve(self)
         if url.path in core.ROUTES:
             return self.json(*core.ROUTES[url.path](q))
         if url.path == '/api/progress':
