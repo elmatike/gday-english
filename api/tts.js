@@ -1,7 +1,7 @@
 // Función de Vercel: /api/tts, la voz natural (Deepgram). Corre en el servidor más cercano a quien escucha ("edge") y le pide
 // el audio al Deepgram de esa zona: desde Sídney, cada frase nueva se ahorra el viaje a Estados Unidos.
 // El servidor local usa gday_tts.py, que hace lo mismo: si cambiás las voces o los límites, cambialos en los dos (y en voice.js).
-export const config = { runtime: 'edge' };
+export const config = { runtime: 'edge', regions: ['syd1', 'iad1', 'gru1', 'lhr1'] };
 
 const VOICES = ['aura-2-pandora-en', 'aura-2-draco-en', 'aura-2-thalia-en', 'aura-2-arcas-en', 'aura-2-theia-en', 'aura-2-hyperion-en'];
 const MAX_CHARS = 400;
