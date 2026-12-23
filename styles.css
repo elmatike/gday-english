@@ -466,3 +466,12 @@ button.accitem { cursor: pointer; font: inherit; font-family: "Pixelify Sans", u
 .glist li.ok .gopen b { color: var(--muted); }
 .gcheck { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
 .glist li.ok .gcheck { background: var(--ok); border-color: var(--ok); }
+
+/* Ver: repetir por bloques */
+.sub-en.esoff, .ov .sub-en.esoff { display: none; }
+.wblk { position: absolute; top: 10px; left: 10px; z-index: 4; pointer-events: none; background: rgba(10, 7, 16, .78); color: #fff; border: 1px solid var(--violet); border-radius: 99px; padding: 5px 11px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.wblk[hidden], #blkopts[hidden] { display: none; }
+.pwrap.is-fs .wblk { top: 62px; }
+#blkopts { display: flex; flex-wrap: wrap; gap: 8px; }
+#blkopts select { width: auto; margin: 0; padding: 7px 10px; font-size: 13px; }
+.blkrow { margin-top: 8px; }

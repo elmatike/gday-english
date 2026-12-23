@@ -180,7 +180,7 @@ async function mountPlayer() {
     if (cur.at > 5) v.addEventListener('loadedmetadata', () => { v.currentTime = cur.at; }, { once: true });
     v.onerror = () => { if (W === cur) toast('El sitio no deja reproducir este video desde la app.'); };
     cur.p = { time: () => v.currentTime, seek: t => (v.currentTime = t), play: () => v.play(), pause: () => v.pause(),
-      playing: () => !v.paused && !v.ended, rate: r => (v.playbackRate = r), destroy: () => v.pause() };
+      playing: () => !v.paused && !v.ended, rate: r => (v.playbackRate = r), dur: () => v.duration, ended: () => v.ended, destroy: () => v.pause() };
   } else {
     await loadYT();
     if (W !== cur) return;
@@ -194,7 +194,7 @@ async function mountPlayer() {
     const ccOff = () => { try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch {} };
     ccOff(); yt.addEventListener('onStateChange', e => { if (e.data === 1) ccOff(); });
     cur.p = { time: () => yt.getCurrentTime?.() || 0, seek: t => yt.seekTo(t, true), play: () => yt.playVideo(), pause: () => yt.pauseVideo(),
-      playing: () => yt.getPlayerState?.() === 1, rate: r => yt.setPlaybackRate(r), destroy: () => yt.destroy() };
+      playing: () => yt.getPlayerState?.() === 1, rate: r => yt.setPlaybackRate(r), dur: () => yt.getDuration?.() || 0, ended: () => yt.getPlayerState?.() === 0, destroy: () => yt.destroy() };
     const title = yt.getVideoData?.().title, saved = S.videos.find(v => v.yt === cur.yt);
     if (title && saved) { saved.title = title; cur.title = title; save(); const h = $('#wtitle'); if (h) h.textContent = title; }
   }
@@ -282,22 +282,24 @@ async function translateVideo(cur) {
 const ES_MODES = ['show', 'blur', 'hide'], ES_LABEL = { show: 'Español', blur: 'Español borroso', hide: 'Sin español' };
 export const esMode = () => ES_MODES.includes(S.settings.watch.esMode) ? S.settings.watch.esMode : S.settings.watch.es === false ? 'blur' : 'show';
 function applyEs() {
-  const m = esMode(), es = $('#sub-es');
-  es?.classList.toggle('blur', m === 'blur');
-  es?.classList.toggle('esoff', m === 'hide');
+  const m = esMode(), es = $('#sub-es'), phase = W?.blk?.phase;
+  // en modo bloques manda la pasada: en la de español solo se ve la traducción; en la de inglés, solo el inglés
+  es?.classList.toggle('blur', !phase && m === 'blur');
+  es?.classList.toggle('esoff', phase ? phase === 'en' : m === 'hide');
+  $('#sub-en')?.classList.toggle('esoff', phase === 'es' && !!es?.textContent);  // si falta la traducción, queda el inglés
   document.querySelectorAll('[data-k="es"]').forEach(b => { b.classList.toggle('on', m === 'show'); if (b.classList.contains('chip')) b.textContent = ES_LABEL[m]; });
 }
 function refreshEs(cur) {
   if (W !== cur) return;
   const es = $('#sub-es');
-  if (es && W.cues[W.cur] && !es.textContent) es.textContent = W.es[W.cur] || '';
+  if (es && W.cues[W.cur] && !es.textContent) { es.textContent = W.es[W.cur] || ''; applyEs(); }
   if (W.pop && !W.pop.es) W.pop.es = W.es[W.cur] || '';
 }
 function fillTranslation(c, el) {
   if (!S.settings.watch.autoTr || hasSpanish() || !c || esMode() === 'hide') return;
   if (trCache.has(c.text)) { el.textContent = trCache.get(c.text); return; }
   const cur = W.cur;
-  translateLine(c.text).then(t => { trCache.set(c.text, t); if (W && W.cur === cur) { el.textContent = t; } }).catch(() => {});
+  translateLine(c.text).then(t => { trCache.set(c.text, t); if (W && W.cur === cur) { el.textContent = t; applyEs(); } }).catch(() => {});
 }
 
 function showLine() {
@@ -315,10 +317,42 @@ function showLine() {
   if (li) { li.classList.add('on'); list.scrollTop = li.offsetTop - list.clientHeight / 3; }
 }
 
+/* ---------- modo bloques: N minutos en un idioma, los mismos en el otro, y sigue ---------- */
+// W.blk = { start, phase: 'en' | 'es', armed }. Empieza donde estás cuando lo activás.
+const blockMin = () => +S.settings.watch.blockMin || 5;
+const firstLang = () => S.settings.watch.blockFirst === 'es' ? 'es' : 'en';
+const LANG = { en: 'inglés', es: 'español' };
+function blockStart(at) { W.blk = { start: Math.max(0, at), phase: firstLang(), armed: false }; applyEs(); }
+// devuelve true si acaba de saltar o de cambiar de pasada
+function blockTick(t, playing) {
+  const pill = $('#wblk');
+  if (!S.settings.watch.block || !W.cues.length) { if (W.blk) { W.blk = null; applyEs(); } if (pill) pill.hidden = true; return false; }
+  if (!W.blk) blockStart(Math.floor(t));
+  const b = W.blk, dur = W.p.dur() > 0 ? W.p.dur() : Infinity, end = Math.min(b.start + blockMin() * 60, dur), ended = W.p.ended();
+  const show = at => { if (pill) { pill.hidden = false; pill.textContent = `${b.phase === 'es' ? 'Español' : 'Inglés'} · ${fmt(Math.max(0, Math.min(at, end) - b.start))} / ${fmt(end - b.start)}`; } };
+  if (Date.now() < (W.blkWait || 0)) return false;  // recién saltó: se espera a que el video llegue
+  // si saltás a mano fuera del bloque, arranca uno nuevo desde ahí
+  if (t < b.start - 2 || t > end + 2) { blockStart(Math.floor(t)); toast(`Bloque nuevo desde ${fmt(t)}: primero en ${LANG[firstLang()]}`); return false; }
+  show(t);
+  if (t < end - 1) b.armed = true;
+  if (!b.armed || !(ended || (playing && t >= end - 0.15))) return false;
+  if (b.phase === firstLang()) {
+    b.phase = b.phase === 'en' ? 'es' : 'en'; b.armed = false;
+    W.blkWait = Date.now() + 1500; W.stopped = -1; W.cur = -2;
+    W.p.seek(b.start); W.p.play();
+    show(b.start);
+    toast(`Ahora lo mismo, con subtítulos en ${LANG[b.phase]}`);
+  } else if (!ended && end < dur) { blockStart(end); toast(`Bloque siguiente: primero en ${LANG[firstLang()]}`); }
+  else return false;
+  applyEs();
+  return true;
+}
+
 let ticks = 0;
 setInterval(() => {
   if (!W?.p) return;
   const t = W.p.time(), playing = W.p.playing(), auto = S.settings.watch.auto;
+  if (blockTick(t, playing)) return;
   let idx = -1;
   for (let i = 0; i < W.cues.length && W.cues[i].start <= t + 0.05; i++) idx = i;
   if (idx !== W.cur) {
@@ -549,6 +583,7 @@ function playerView() {
         <button data-a="wnext" title="Frase siguiente">Siguiente</button><button data-a="wtoggle" data-k="es" title="Mostrar u ocultar español">Español</button>
         <button data-a="wfs" class="fsbtn" title="Pantalla completa">${fsIcon}</button>
       </div>
+      <div id="wblk" class="wblk" hidden></div>
       <div id="wpop" class="pop" hidden></div>
     </div>
     <div id="wfb"></div>
@@ -556,6 +591,9 @@ function playerView() {
       <button class="btn primary" data-a="wplay" id="wplaybtn">Play</button><button class="btn ghost" data-a="wnext">Siguiente</button></div>
     <button class="btn ghost" data-a="wfs">${fsIcon}&nbsp; Pantalla completa</button>
     <div class="chips">${chip('auto', 'Pausa en cada frase')}${chip('slow', 'Lento')}<button class="chip ${esMode() === 'show' ? 'on' : ''}" data-a="wtoggle" data-k="es" title="Español: visible, difuminado u oculto">${ES_LABEL[esMode()]}</button>${hasSpanish() || trServer.ok !== false ? '' : `<button class="chip ${S.settings.watch.autoTr ? 'on' : ''}" data-a="wautotr" title="Traducir cada frase con el traductor de Chrome">Traducir al español</button>`}<button class="chip" data-a="wshadow">Decila vos</button></div>
+    ${W.cues.length ? `<div class="chips blkrow"><button class="chip ${o.block ? 'on' : ''}" data-a="wblock">Repetir por bloques</button>
+      <span id="blkopts" ${o.block ? '' : 'hidden'}><select data-blk="blockMin" title="Duración de cada bloque">${[2, 3, 5, 10].map(n => `<option value="${n}" ${blockMin() === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select>
+      <select data-blk="blockFirst" title="Orden de los subtítulos"><option value="en">Primero inglés, después español</option><option value="es" ${firstLang() === 'es' ? 'selected' : ''}>Primero español, después inglés</option></select></span></div>` : ''}
     <p class="hint">Tocá cualquier palabra del subtítulo para traducirla y guardarla. Atajos: A anterior · S repetir · D siguiente · espacio pausa · [ ] velocidad · Q español · R pausa en cada frase · F pantalla completa</p>
     ${W.cues.length ? `<h3>Transcripción</h3>
     <ol id="wlist" class="wlist">${W.cues.map((c, i) => `<li data-a="wseek" data-i="${i}"><span>${fmt(c.start)}</span>${esc(c.text)}</li>`).join('')}</ol>`
@@ -664,6 +702,16 @@ export const watchActions = {
     if (d.k === 'slow') W?.p?.rate(o.slow ? 0.75 : 1);
     document.querySelectorAll('.chip[data-k]').forEach(b => b.classList.toggle('on', !!o[b.dataset.k]));
   },
+  // no se redibuja la página: cortaría el video
+  wblock() {
+    const o = S.settings.watch; o.block = !o.block; save();
+    if (W) W.blk = null;
+    document.querySelector('[data-a="wblock"]')?.classList.toggle('on', o.block);
+    const opts = $('#blkopts'); if (opts) opts.hidden = !o.block;
+    if (W?.p && o.block) blockStart(Math.floor(W.p.time()));
+    applyEs();
+    toast(o.block ? `Cada ${blockMin()} minutos se repite el bloque: primero en ${LANG[firstLang()]}, después en ${LANG[firstLang() === 'en' ? 'es' : 'en']}` : 'Bloques desactivado');
+  },
   wreveal() { $('#sub-es')?.classList.remove('blur'); },
   wword(d) { showPop(+d.i); },
   // resume: al cerrar tocando el video o afuera, el video sigue si el cuadro lo había pausado
@@ -740,6 +788,10 @@ document.addEventListener('submit', e => {
 
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.blk) {
+    S.settings.watch[t.dataset.blk] = t.dataset.blk === 'blockMin' ? +t.value : t.value; save(); t.blur();
+    if (W?.p) blockStart(Math.floor(W.p.time()));
+  }
   if (t.name === 'vfile' && t.files[0]) { pending.file = t.files[0]; $('#fname').textContent = t.files[0].name; }
   if (t.dataset.sub && t.files[0]) t.files[0].text().then(txt => {
     t.closest('form').elements[t.dataset.sub].value = txt;

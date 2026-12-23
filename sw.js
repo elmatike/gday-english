@@ -1,6 +1,6 @@
 // Red primero; si no hay conexión, usa la copia guardada.
 // Las imágenes y audios de los mazos importados en el navegador se sirven desde IndexedDB.
-const CACHE = 'gday-v72';
+const CACHE = 'gday-v73';
 // Las bibliotecas de la voz natural (kokoro-js, transformers, onnxruntime) se guardan aparte para que funcione sin internet.
 const LIBS = 'kokoro-libs';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'deck-l1.js', 'deck-l2.js', 'deck-l3.js', 'deck-l1b.js', 'deck-l2b.js', 'deck-l3b.js',
