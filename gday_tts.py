@@ -1,5 +1,7 @@
 """Voz natural: /api/tts convierte texto en audio con Deepgram (Aura-2). La página no descarga ningún modelo.
 
+Este archivo lo usa el servidor local (server.py). En Vercel hace lo mismo api/tts.js, que corre cerca de quien escucha.
+
 - GET ?a=status       {"ready": bool}: si está cargada la clave.
 - GET ?v=voz&t=texto  audio mp3. Se guarda en la red de Vercel y en el navegador, así las frases repetidas casi no gastan crédito.
 

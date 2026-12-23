@@ -7,12 +7,15 @@
         "includeFiles": [
           "gday_core.py",
           "gday_auth.py",
-          "gday_tts.py",
           "dict/**"
         ],
         "excludeFiles": "{data/**,extension/**,vendor/**,server.py,collection.py,*.js,*.html,*.css,*.svg,*.webmanifest,_ext_test/**}",
         "maxDuration": 60
       }
+    },
+    {
+      "src": "api/tts.js",
+      "use": "@vercel/node"
     },
     {
       "src": "*.{html,js,css,svg,webmanifest,txt,xml,png}",
@@ -36,8 +39,12 @@
       "continue": true
     },
     {
-      "src": "/api/(dict|search|subs|resolve|ping|transcribe|translate|auth|tts)",
+      "src": "/api/(dict|search|subs|resolve|ping|transcribe|translate|auth)",
       "dest": "/api/$1.py"
+    },
+    {
+      "src": "/api/tts",
+      "dest": "/api/tts.js"
     }
   ]
 }
