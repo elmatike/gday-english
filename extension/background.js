@@ -120,6 +120,20 @@ const addWatch = sec => watchDo(w => { const k = dayKey(); w[k] = Math.min(16 * 
 const watchPending = () => watchDo(w => ({ ...w }));
 const watchDone = days => watchDo(w => { for (const [k, v] of Object.entries(days || {})) if (w[k]) w[k] -= Math.max(0, Math.floor(+v || 0)); });
 
+// Botones "Preguntar a Claude" y "¿Lo entendí?": se guarda el texto un rato, se abre claude.ai y claude.js lo escribe ahí.
+// Solo se lo entrega a claude.ai, una vez, y vence a los 10 minutos.
+async function openClaude(m, tab) {
+  await chrome.storage.session.set({ claudeDraft: { kind: m.kind, text: String(m.text || ''), tail: String(m.tail || ''), at: Date.now() } });
+  await chrome.tabs.create({ url: 'https://claude.ai/new', active: true, ...(tab ? { index: tab.index + 1, windowId: tab.windowId } : {}) });
+  return { ok: true };
+}
+async function claudeDraft(sender, take) {
+  if (!/^https:\/\/claude\.ai\//.test(sender.url || '')) return {};
+  const { claudeDraft: d } = await chrome.storage.session.get('claudeDraft');
+  if (d && (take || Date.now() - d.at > 600000)) await chrome.storage.session.remove('claudeDraft');
+  return d && Date.now() - d.at <= 600000 ? d : {};
+}
+
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === 'badge' && sender.tab?.id != null) {  // "EN" o "EN+ES" en el ícono cuando hay subtítulos
     chrome.action.setBadgeText({ tabId: sender.tab.id, text: m.text });
@@ -136,6 +150,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       if (m.type === 'translate') return reply(await call(WEB, '/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: (m.lines || []).slice(0, 80) }) }, 50000));
       if (m.type === 'synced') { await markSynced(m.keys || []); if (sender.tab) closeAutoTab(sender.tab.id); return reply({ ok: true }); }
       if (m.type === 'profile') { await chrome.storage.local.set({ gdayProfile: { level: m.level, known: m.known, levels: m.levels, mastered: m.mastered || [], hours: m.hours || 0, at: Date.now() } }); return reply({ ok: true }); }
+      if (m.type === 'claude') return reply(await openClaude(m, sender.tab));
+      if (m.type === 'claudePeek' || m.type === 'claudeTake') return reply(await claudeDraft(sender, m.type === 'claudeTake'));
       if (m.type === 'mine') return reply(await mine(m.items || []));
       if (m.type === 'dict') return reply(await dictApi('/api/dict?w=' + encodeURIComponent(m.cands.join('|'))));
       if (m.type === 'save') return reply(await saveWord(m.item));

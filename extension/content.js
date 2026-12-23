@@ -22,11 +22,12 @@
     position: 'bottom', font: 'system', textStyle: 'box', color2: '#e6ddff', bgColor: '#0a0710', bgAlpha: 72,
     loopCount: 1, blockMode: false, blockMin: 5, slowRate: 0.7, defaultRate: 1, dictSite: 'wordreference', showYouglish: true, deckName: 'Palabras de videos',
     wordColors: true, colorLearning: '#a78bfa', showKnown: false, colorKnown: '#5eead4', hoverDelay: 180, pauseOnLookup: true, fullPop: false,
-    ttsRate: 0.9, ttsVoice: '',
-    keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', record: 'v', saveLine: 'g', panel: 't', shadow: 'r',
+    ttsRate: 0.9, ttsVoice: '', claudeOpen: true,
+    keys: { prev: 'a', repeat: 's', next: 'd', slow: 'x', say: 'l', ask: 'v', quiz: 'e', saveLine: 'g', panel: 't', shadow: 'r',
       onlyPause: 'h', blocks: 'b', toggleTr: 'q', togglePrim: 'w', speedDown: '[', speedUp: ']', offDown: ',', offUp: '.' },
   };
-  const merge = saved => ({ ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } });
+  // "record" era el botón "Decila vos", que ya no existe: su tecla (V) ahora es la de preguntarle a Claude
+  const merge = saved => { const c = { ...DEF, ...(saved || {}), keys: { ...DEF.keys, ...(saved?.keys || {}) } }; delete c.keys.record; return c; };
   let CFG = { ...DEF };
   const send = msg => new Promise(res => { try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? null : r)); } catch { res(null); } });
   const host = location.hostname.replace(/^www\./, '');
@@ -248,7 +249,6 @@
 .l2.blur{filter:blur(6px);transition:filter .15s}.l2.blur:hover{filter:none}
 .w{cursor:pointer;border-radius:5px;padding:0 .06em}.w.learning{text-decoration:underline 2px var(--learn);text-underline-offset:5px}.w.knownw{color:var(--known)}
 .box.outline .line{background:transparent!important;text-shadow:0 0 2px #000,0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000}
-.score{font-size:calc(var(--size) * .62px)}.score .ok{color:#5eead4}.score .miss{color:#fb7185;text-decoration:underline}
 .subs{font-family:var(--font)}.w:hover,.w.sel{background:#8b5cf6;color:#fff}
 .hidden{display:none!important}
 .bar{position:absolute;top:10px;right:10px;justify-content:flex-end;flex-wrap:nowrap;display:flex;gap:5px;pointer-events:auto;opacity:0;transition:opacity .2s}
@@ -294,17 +294,19 @@
 </style>
 <div class="box" id="box">
   <div class="blk hidden" id="blk"></div>
-  <div class="subs" id="subs"><div class="line l1" id="l1"></div><div class="line l2" id="l2"></div><div class="line score hidden" id="score"></div></div>
+  <div class="subs" id="subs"><div class="line l1" id="l1"></div><div class="line l2" id="l2"></div></div>
   <div class="bar" id="bar">
     <button data-k="prev" title="Frase anterior">◀</button><button data-k="repeat" title="Repetir la frase">↺</button><button data-k="next" title="Frase siguiente">▶</button>
     <button data-k="slow" class="wide-only" title="Repetir la frase más lento">Lento</button>
-    <button data-k="record" class="wide-only" title="Decí la frase y te marca lo que se entendió">Decila vos</button>
+    <button data-k="ask" class="wide-only" title="Copia la transcripción marcando por dónde vas y abre Claude para que le preguntes">Preguntar a Claude</button>
+    <button data-k="quiz" class="wide-only" title="Copia la transcripción y abre Claude para que te haga preguntas sobre lo que viste">¿Lo entendí?</button>
     <button data-k="mine" id="mineBtn" title="Agrega a G'day las palabras más útiles de este episodio para tu nivel">+ Palabras</button>
     <button data-k="more" id="moreBtn" title="Más opciones">Más ▾</button>
     <div class="menu hidden" id="menu">
       <span class="badge" id="badge"></span>
       <button data-k="slow" class="narrow-only">Repetir lento</button>
-      <button data-k="record" class="narrow-only">Decila vos</button>
+      <button data-k="ask" class="narrow-only">Preguntar a Claude</button>
+      <button data-k="quiz" class="narrow-only">¿Lo entendí?</button>
       <button data-k="say">Leer la frase en voz alta</button>
       <button data-k="saveLine">Guardar la frase como tarjeta</button>
       <button data-k="mode-pause">Shadowing (pausa en cada frase)</button>
@@ -376,9 +378,7 @@
     l2.classList.toggle('hidden', !sec || !showS);
     l2.classList.toggle('blur', CFG.blurSecondary && !phase);
     if (!$('panel').classList.contains('hidden')) markPanel();
-    if (scoreFor !== curIdx) $('score').classList.add('hidden');
   }
-  let scoreFor = -1;
   let blk = null;  // modo bloques (ver blockTick)
   const blockOn = () => CFG.blockMode && enabledHere() && !!primaryKey;
   let autoTr = false;
@@ -587,29 +587,54 @@
     u.lang = u.voice?.lang || 'en-AU'; u.rate = CFG.ttsRate; speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
   const sayLine = () => { const c = P()[curIdx]; if (!c) return; if (playing()) { video.pause(); pausedByUs = true; } speak(c.text); };
-  // decir la frase: el reconocimiento de voz de Chrome compara lo que dijiste con el subtítulo
-  const norm = w => w.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '');
-  function compareWords(target, said) {
-    const shown = target.split(/\s+/), a = shown.map(norm), b = said.split(/\s+/).map(norm).filter(Boolean);
-    const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-    const hit = Array(a.length).fill(false);
-    for (let i = a.length, j = b.length; i && j;) { if (a[i - 1] === b[j - 1]) { hit[i - 1] = true; i--; j--; } else if (dp[i - 1][j] >= dp[i][j - 1]) i--; else j--; }
-    return { shown, hit, score: a.length ? hit.filter(Boolean).length / a.length : 0 };
+  /* ---------- Claude: preguntar por una escena o tomarte examen ---------- */
+  const clock = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, ss = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+  const HERE = '>>> ESTOY ACÁ:';
+  // la transcripción en renglones de unos 20 segundos; mark = número de la frase donde vas
+  function transcript(cues, mark = -1) {
+    const out = []; let row = null;
+    cues.forEach((c, i) => {
+      const text = c.text.replace(/\s+/g, ' ').trim(); if (!text) return;
+      if (i === mark) { out.push(`${HERE} [${clock(c.start)}] ${text}`); row = null; return; }
+      if (!row || c.start - row.at > 20) { row = { at: c.start, i: out.length }; out.push(`[${clock(c.start)}] ${text}`); } else out[row.i] += ' ' + text;
+    });
+    return out.join('\n');
   }
-  function recordLine() {
-    const c = P()[curIdx], SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!c) return;
-    if (!SR) return toast('Este navegador no reconoce voz');
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+    (document.fullscreenElement || document.body).append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+  async function toClaude(kind) {
+    const cues = P(), t = (video?.currentTime || 0) + offset, at = idxAt(t);
+    if (!cues.length) return toast('Todavía no hay subtítulos de este video');
     if (playing()) video.pause();
-    const rec = new SR(); rec.lang = { en: 'en-AU', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', ja: 'ja-JP' }[CFG.primary] || 'en-US';
-    const sc = $('score'); scoreFor = curIdx; sc.classList.remove('hidden'); sc.textContent = 'Escuchando… decí la frase';
-    rec.onresult = e => {
-      const said = e.results[0][0].transcript, r = compareWords(c.text, said);
-      sc.innerHTML = `<b>${Math.round(r.score * 100)}%</b> · ${r.shown.map((w, i) => `<span class="${r.hit[i] ? 'ok' : 'miss'}">${esc(w)}</span>`).join(' ')}`;
-    };
-    rec.onerror = e => { sc.textContent = e.error === 'not-allowed' ? 'Permití el micrófono para este sitio' : 'No te escuché, probá de nuevo'; };
-    try { rec.start(); } catch { sc.textContent = 'No se pudo usar el micrófono'; }
+    const title = showTitle(), c = cues[Math.max(0, at)];
+    const partial = tracks.get(primaryKey)?.live ? ' Este sitio solo deja leer los subtítulos a medida que aparecen, así que puede faltar una parte.' : '';
+    let text, tail;
+    if (kind === 'ask') {
+      const tr = secondaryFor(c) || lineTr.get(c.text) || '';
+      text = `Estoy aprendiendo inglés mirando "${title}" (${host}). Voy por el minuto ${clock(t)}, en esta frase: "${c.text}"${tr ? ` (traducción: "${tr}")` : ''}.\n\n`
+        + `Abajo está la transcripción, con la frase donde estoy marcada con "${HERE}".${partial} Contestame en español, simple y corto: qué quiere decir en esa escena y, si hace falta, el vocabulario o la gramática. No me cuentes nada de lo que pasa después de ese punto.\n\n`
+        + `TRANSCRIPCIÓN\n${transcript(cues, Math.max(0, at))}`;
+      tail = '\n\nMi pregunta: ';
+    } else {
+      // si todavía no terminaste, solo entra lo que ya viste
+      const last = cues[cues.length - 1].end, done = t >= last * 0.9, seen = done ? cues : cues.slice(0, at + 1);
+      if (seen.length < 8) return toast('Mirá un poco más y volvé a probar: todavía hay muy poco para preguntarte');
+      text = `Estoy aprendiendo inglés y miré "${title}" (${host})${done ? '' : ` hasta el minuto ${clock(t)}`}. Abajo está la transcripción de lo que vi.${partial}\n\n`
+        + `Quiero saber si lo entendí. Haceme 8 preguntas en inglés simple, de a una, y esperá mi respuesta antes de seguir. Mezclá qué pasó, por qué, y qué quisieron decir algunas frases. Después de cada respuesta, decime en español si estuvo bien, corregime el inglés y explicame lo que no entendí. Al final, dame un puntaje y 5 palabras o frases para repasar.${done ? '' : ' No me cuentes nada de lo que pasa después.'}\n\n`
+        + `TRANSCRIPCIÓN\n${transcript(seen)}`;
+      tail = '\n\nEmpezá con la primera pregunta.';
+    }
+    const ok = await copyText(text + tail);
+    if (CFG.claudeOpen) {
+      const r = await send({ type: 'claude', kind, text, tail });
+      if (r?.ok) return;
+    }
+    toast(ok ? 'Copiado. Pegalo en Claude' + (kind === 'ask' ? ' y escribí tu pregunta' : '') : 'No se pudo copiar', 3500);
   }
   async function saveLine() {
     const c = P()[curIdx]; if (!c) return;
@@ -889,7 +914,7 @@
     if (k === 'prev') prevLine();
     if (k === 'slow') slowLine();
     if (k === 'say') sayLine();
-    if (k === 'record') recordLine();
+    if (k === 'ask' || k === 'quiz') toClaude(k);
     if (k === 'saveLine') saveLine();
     if (k === 'mine') mineWords();
     if (k === 'next') nextLine();
@@ -941,7 +966,7 @@
     if (k === 'escape') return closePop();
     const click = sel => () => root.querySelector(sel).click();
     const ACTIONS = {
-      prev: prevLine, next: nextLine, repeat: repeatLine, slow: slowLine, say: sayLine, record: recordLine, saveLine,
+      prev: prevLine, next: nextLine, repeat: repeatLine, slow: slowLine, say: sayLine, ask: () => toClaude('ask'), quiz: () => toClaude('quiz'), saveLine,
       panel: click('[data-k="panel"]'), shadow: click('[data-k="mode-pause"]'), onlyPause: click('[data-k="mode-hide"]'), blocks: click('[data-k="mode-block"]'),
       toggleTr: () => setCfg({ showSecondary: !CFG.showSecondary }), togglePrim: () => setCfg({ showPrimary: !CFG.showPrimary }),
       offDown: () => { setOffset(offset - 0.25); toast(`Desfase: ${offset.toFixed(2)} s (se guarda para este sitio)`); renderLine(); },
