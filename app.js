@@ -250,7 +250,10 @@ function addCustom(en, es, src, ex = '', exEs = '') {
 const synth = window.speechSynthesis;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const pickVoice = () => pickSysVoice(S.settings.voice);
-const voiceOpts = rate => ({ rate: rate || [0.85, 0.95, 1][S.settings.level - 1], voice: S.settings.natural === false ? '' : S.settings.nvoice || VOICES[0][0], sysVoice: S.settings.voice });
+// velocidad de la voz: la elegida en Ajustes o, en automático, según el nivel. Los botones "lento" (rate) van siempre por debajo.
+const SPEEDS = [[0.55, 'Muy lenta'], [0.65, 'Lenta'], [0.75, 'Tranquila'], [0.85, 'Media'], [1, 'Normal, como habla un nativo']];
+const baseRate = () => +S.settings.voiceRate || [0.75, 0.85, 1][S.settings.level - 1] || 0.75;
+const voiceOpts = rate => ({ rate: rate ? Math.min(rate, baseRate() * 0.85) : baseRate(), voice: S.settings.natural === false ? '' : S.settings.nvoice || VOICES[0][0], sysVoice: S.settings.voice });
 const say = (text, rate) => speak(text, voiceOpts(rate));
 const sayNext = (text, rate) => prefetch(text, voiceOpts(rate));
 if (synth) synth.onvoiceschanged = () => { if (route() === 'settings') render(); };
@@ -834,6 +837,7 @@ const views = {
         ${{ noconfig: '<p class="tip">La voz natural todavía no está configurada en el servidor. Mientras tanto habla la voz del sistema.</p>',
           limit: '<p class="tip">La voz natural llegó a su límite por ahora. Las frases que ya escuchaste siguen sonando igual; las nuevas, con la voz del sistema.</p>',
           error: '<p class="tip">La voz natural no responde. Mientras tanto habla la voz del sistema.</p>' }[cloudVoice.state] || ''}` : ''}
+      <label class="field"><span>Velocidad de la voz</span><select data-set="voiceRate"><option value="">Automática, según tu nivel</option>${SPEEDS.map(([v, n]) => `<option value="${v}" ${+s.voiceRate === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field"><span>${s.natural !== false ? 'Voz del sistema (de respaldo)' : 'Voz del sistema'}</span><select data-set="voice"><option value="">Automática: la mejor disponible</option>${vs.map(v => `<option value="${esc(v.voiceURI)}" ${s.voice === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${v.lang})</option>`).join('')}</select></label>
       ${canHear() ? '' : `<p class="tip">Este navegador no reconoce voz. Para la corrección automática usá Chrome o Safari.</p>`}
       <button class="btn ghost" data-a="say" data-t="G'day mate, how are you going?">Probar voz</button>

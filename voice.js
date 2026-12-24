@@ -162,7 +162,7 @@ function play(url, rate) {
   });
 }
 
-// rate: 0.6 a 1.2. voice: una de VOICES, o '' para usar solo la voz del sistema.
+// rate: 0.5 a 1.2. voice: una de VOICES, o '' para usar solo la voz del sistema.
 export async function speak(text, { rate = 1, voice = '', sysVoice = '' } = {}) {
   hush();
   const my = ++current;
@@ -171,7 +171,7 @@ export async function speak(text, { rate = 1, voice = '', sysVoice = '' } = {}) 
   if (!voice || cloudVoice.state === 'noconfig') return systemSay(text, rate, sysVoice);
   pending = true;
   try {
-    const speed = Math.max(0.6, Math.min(1.2, rate)), ps = parts(text), jobs = ps.map(p => generate(p, voice));
+    const speed = Math.max(0.5, Math.min(1.2, rate)), ps = parts(text), jobs = ps.map(p => generate(p, voice));
     const first = await Promise.race([jobs[0], new Promise(r => setTimeout(() => r(null), FIRST_WAIT))]);
     if (my !== current) return;
     if (!first) return systemSay(text, rate, sysVoice);
